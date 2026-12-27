@@ -1,17 +1,17 @@
 # Automatic configure script builder
 brew "autoconf"
-# C library implementing the SSH2 protocol
-brew "libssh2"
-# Cryptography and SSL/TLS Toolkit
-brew "openssl@3"
 # Clone of cat(1) with syntax highlighting and Git integration
 brew "bat"
+# Incredibly fast JavaScript runtime, bundler, test runner, and package manager
+brew "bun"
 # GNU Transport Layer Security (TLS) Library
 brew "gnutls"
 # Versatile implementation of the Network Time Protocol (NTP)
 brew "chrony"
 # Cross-platform make
 brew "cmake"
+# C library implementing the SSH2 protocol
+brew "libssh2"
 # Zstandard is a real-time compression algorithm
 brew "zstd"
 # Get a file from an HTTP, HTTPS or FTP server
@@ -88,6 +88,10 @@ brew "neovim"
 brew "nghttp2"
 # Port scanning utility for large networks
 brew "nmap"
+# OpenBSD freely-licensed SSH connectivity tools
+brew "openssh"
+# Cryptography and SSL/TLS Toolkit
+brew "openssl@3"
 # Password generator
 brew "pwgen"
 # Python version management
@@ -124,18 +128,26 @@ brew "zoxide"
 brew "zsh"
 # Online diagram software
 cask "drawio"
+# Code New Roman patched with Nerd Fonts developer icons
 cask "font-code-new-roman-nerd-font"
+# Monospaced coding typeface with ligatures for programming operators
 cask "font-fira-code"
+# Fira Code patched with Nerd Fonts developer icons
 cask "font-fira-code-nerd-font"
+# Fira Mono with Powerline status line symbols
 cask "font-fira-mono-for-powerline"
+# Icon font for interface symbols and brand logos
 cask "font-fontawesome"
+# Monospaced typeface designed for source code
 cask "font-hack"
+# Hack patched with Nerd Fonts developer icons
 cask "font-hack-nerd-font"
+# Meslo LG patched with Nerd Fonts developer icons
 cask "font-meslo-lg-nerd-font"
 # Free and open-source media player
 cask "iina"
-# Move and resize windows using keyboard shortcuts or snap areas
-cask "rectangle"
+# Desktop application for Unsloth Studio
+cask "unsloth"
 # Multimedia player
 cask "vlc"
 # Multiplayer code editor

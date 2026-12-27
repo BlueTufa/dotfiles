@@ -116,3 +116,6 @@ elif (( $+commands[fastfetch] )); then
 fi
 
 (( $+commands[zoxide] )) && eval "$(zoxide init --cmd cd zsh)"
+
+# Added by Unsloth installer
+export PATH="$HOME/.local/bin:$PATH"
