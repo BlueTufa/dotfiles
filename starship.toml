@@ -35,7 +35,7 @@ utc_time_offset = '0'
 [directory]
 style = '#3399FF bold'
 
-[directory.substitutions] 
+[directory.substitutions]
 "~/Library/Mobile Documents/com~apple~CloudDocs/Data/src" = "~/cloud-src"
 "~/Library/Mobile Documents/com~apple~CloudDocs/Data" = "~/cloud-data"
 
@@ -51,4 +51,3 @@ format = '[$symbol($version)]($style) '
 
 [rust]
 format = '[🦀 $version](red bold) '
-

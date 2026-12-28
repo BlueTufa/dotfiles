@@ -87,7 +87,8 @@ function SwitchToNextBuffer(incr)
   local new = current + incr
   
   while true do
-    if new ~= 0 and vim.fn.bufexists(new) and ((vim.fn.getbufvar(new, "&filetype") == 'help') == help_buffer) then
+    -- bufexists() returns 0/1, and 0 is truthy in Lua, so compare explicitly.
+    if new ~= 0 and vim.fn.bufexists(new) == 1 and ((vim.fn.getbufvar(new, "&filetype") == 'help') == help_buffer) then
       vim.cmd(":buffer " .. new)
       break
     else
