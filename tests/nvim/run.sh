@@ -1,10 +1,10 @@
 #!/bin/sh
-# Smoke tests for nvim/init.lua + nvim/lua/plugins.lua.
+# Smoke tests for dot_config/nvim/init.lua + dot_config/nvim/lua/plugins.lua.
 #
 # Runs Neovim headlessly in isolated XDG directories with stubbed
-# plugins (see nvim/tests/stubs and the package.preload stubs in
+# plugins (see tests/nvim/stubs and the package.preload stubs in
 # smoke.lua), so it needs no real plugins, pyright, or debugpy.
-# Exits non-zero if any mode fails. See nvim/tests/README.md.
+# Exits non-zero if any mode fails. See tests/nvim/README.md.
 
 set -u
 
@@ -32,7 +32,7 @@ mkdir -p "$XDG_CONFIG_HOME" "$XDG_STATE_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
 # too, but a parse error is clearer here).
 if command -v luac >/dev/null 2>&1; then
   echo "== luac syntax check =="
-  luac -p "$ROOT/nvim/init.lua" "$ROOT/nvim/lua/plugins.lua" "$ROOT/nvim/tests/smoke.lua" || exit 1
+  luac -p "$ROOT/dot_config/nvim/init.lua" "$ROOT/dot_config/nvim/lua/plugins.lua" "$ROOT/tests/nvim/smoke.lua" || exit 1
 fi
 
 # --- Fixtures -----------------------------------------------------------
@@ -78,7 +78,7 @@ run_mode() {
   echo "== $mode =="
   if ! env -u SSH_CLIENT -u SSH_TTY -u SSH_CONNECTION \
       NVIM_TEST_ROOT="$ROOT" NVIM_TEST_MODE="$mode" NVIM_TEST_WORK="$WORK" \
-      "$@" "$NVIM_BIN" --headless -i NONE -u NONE -S "$ROOT/nvim/tests/smoke.lua"; then
+      "$@" "$NVIM_BIN" --headless -i NONE -u NONE -S "$ROOT/tests/nvim/smoke.lua"; then
     failures=$((failures + 1))
     echo "mode $mode FAILED" >&2
   fi

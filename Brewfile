@@ -8,6 +8,8 @@ brew "bun"
 brew "gnutls"
 # Versatile implementation of the Network Time Protocol (NTP)
 brew "chrony"
+# Manage your dotfiles across multiple machines
+brew "chezmoi"
 # Cross-platform make
 brew "cmake"
 # C library implementing the SSH2 protocol
@@ -22,6 +24,8 @@ brew "defaultbrowser"
 brew "doggo"
 # Modern, maintained replacement for ls
 brew "eza"
+# Neofetch-like system information tool for the command-line
+brew "fastfetch"
 # Efficient Duplicate File Finder
 brew "fclones"
 # Simple, fast and user-friendly alternative to find

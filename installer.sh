@@ -1,111 +1,91 @@
-#! /bin/bash
+#!/usr/bin/env bash
+#
+# Enlist a fresh environment with this repository's dotfiles.
+#
+# The repository root is the chezmoi source directory. This script:
+#   1. Installs chezmoi if it is not already present
+#      (Homebrew on macOS, the official installer elsewhere).
+#   2. Points chezmoi at this checkout (sourceDir in
+#      ~/.config/chezmoi/chezmoi.toml).
+#   3. Applies the source state: dotfiles are written as regular
+#      files (no symlinks, no backups). One-shot .chezmoiscripts
+#      install oh-my-zsh and vim-plug / :PlugInstall on first run.
+#
+# Usage (from a clone of this repository):
+#   ./installer.sh [--sync-brew] [--sync-macos]
+#
+#   --sync-brew   macOS only: `brew bundle --cleanup` (Brewfile)
+#   --sync-macos  macOS only: run ./macos.sh (system defaults)
+#
+# Idempotent: safe to run many times. On an environment that already
+# has dotfiles in place, run ./bootstrap-chezmoi.sh first instead.
 
-# this file is idempotent and can safely be run many times.
+set -euo pipefail
 
-make-backup () {
-  # if the file exists and is not a symlink...
-  if [[ -f $1 ]] && [[ ! -L $1 ]]
-  then
-    new_path="$(dirname $1)/backup-of-$(basename $1)"
-    echo "Making a backup of non-symlinked $1 to ${new_path}"
-    mv $1 ${new_path}
+SOURCE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+ensure_chezmoi() {
+  if command -v chezmoi >/dev/null 2>&1; then
+    return 0
   fi
-}
 
-install-nvim () {
-  echo "Configuring nvim and installing vim-plug"
-  mkdir -p ~/.config/nvim/lua
-  make-backup ~/.config/nvim/init.lua
-  make-backup ~/.config/nvim/lua/plugins.lua
+  echo "chezmoi not found; installing..."
+  if [[ "$(uname)" == "Darwin" ]]; then
+    if ! command -v brew >/dev/null 2>&1; then
+      /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    fi
+    brew install chezmoi
+  else
+    # Installs to ~/.local/bin (see https://www.chezmoi.io/install/).
+    sh -c "$(curl -fsSL https://get.chezmoi.io)" -- -b "$HOME/.local/bin"
+    export PATH="$HOME/.local/bin:$PATH"
+  fi
 
-  curl -fLo ~/.local/share/nvim/site/autoload/plug.vim --create-dirs \
-    https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim
-
-  ln -sf $(pwd)/nvim/init.lua ~/.config/nvim/init.lua
-  ln -sf $(pwd)/nvim/lua/plugins.lua ~/.config/nvim/lua/plugins.lua
-
-  nvim -c ':PlugInstall' +qa || true
-}
-
-install-oh-my-zsh () {
-  sh -c "$(curl -fsSL https://raw.githubusercontent.com/robbyrussell/oh-my-zsh/master/tools/install.sh)" "" --unattended
-  sh -c "git clone https://github.com/zsh-users/zsh-autosuggestions ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-autosuggestions"
-  sh -c "git clone https://github.com/zsh-users/zsh-syntax-highlighting.git ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-syntax-highlighting"
-  mkdir -p ~/.zsh
-  for file in zsh/.{functions,exports,aliases}
-  do
-    make-backup ~/.${file}
-    echo "Linking ${file}..."
-    ln -sf $(pwd)/${file} ~/.${file}
-  done
-
-  make-backup ~/.zshrc
-  ln -sf $(pwd)/zsh/.zshrc ~/.zshrc
-}
-
-install-fish () {
-  if ! command -v fish &> /dev/null
-  then
-    echo "Fish shell not found"
+  command -v chezmoi >/dev/null 2>&1 || {
+    echo "chezmoi installation failed; install it manually and re-run." >&2
     exit 1
+  }
+}
+
+ensure_chezmoi
+
+# Point chezmoi at this checkout unless it already does. (chezmoi
+# init -S only affects that invocation, so the source directory is
+# persisted in chezmoi.toml instead; other settings there are
+# left untouched.)
+ensure_source_dir() {
+  if [[ "$(chezmoi source-path 2>/dev/null || true)" == "$SOURCE_DIR" ]]; then
+    return 0
   fi
-
-  mkdir -p ~/.config/fish
-  make-backup ~/.config/fish/config.fish
-  ln -sf $(pwd)/fish/config.fish ~/.config/fish/config.fish
-
-  for file in fish/.{abbr,functions,exports,aliases}.fish
-  do
-    make-backup ~/.config/${file}
-    echo "Linking ${file}..."
-    ln -sf $(pwd)/${file} ~/.config/${file}
-  done
-
-  fish -c "curl -sL https://git.io/fisher | source" \
-    " && fisher install jorgebucaran/fisher && fisher install jorgebucaran/nvm.fish" \
-    " && fisher install evanlucas/fish-kubectl-completions && fisher install patrickf1/fzf.fish" \
-    " && fisher install brgmnn/fish-docker-compose"
+  mkdir -p "$HOME/.config/chezmoi"
+  if [[ -f "$HOME/.config/chezmoi/chezmoi.toml" ]] && grep -Eq '^[[:space:]]*sourceDir[[:space:]]*=' "$HOME/.config/chezmoi/chezmoi.toml"; then
+    sed -i.bak -E "s|^[[:space:]]*sourceDir[[:space:]]*=.*|sourceDir = \"$SOURCE_DIR\"|" "$HOME/.config/chezmoi/chezmoi.toml"
+    rm -f "$HOME/.config/chezmoi/chezmoi.toml.bak"
+  else
+    printf 'sourceDir = "%s"\n' "$SOURCE_DIR" >> "$HOME/.config/chezmoi/chezmoi.toml"
+  fi
 }
 
-config-starship() {
-  # starship is the default prompt on zsh and fish
-  make-backup ~/.config/starship.toml
-  ln -sf $(pwd)/starship.toml ~/.config/starship.toml
-}
+ensure_source_dir
 
-config-fastfetch() {
-  mkdir -p ~/.config/fastfetch/
-  make-backup ~/.config/fastfetch/config.jsonc
-  ln -sf $(pwd)/fastfetch/config.jsonc ~/.config/fastfetch/config.jsonc
-}
-
-mkdir -p ~/src/bin
-mkdir -p ~/.config
+mkdir -p ~/src/bin ~/.config
 touch ~/.hushlogin
 
-if [[ $(uname) == "Darwin" ]]; then
-  [[ -d ~/Library/KeyBindings/ ]] || mkdir -p ~/Library/KeyBindings/
-  cp ./macos/Library/KeyBindings/DefaultKeyBinding.dict ~/Library/KeyBindings/
-  
-  # WARNING: these optional args can be very invasive to your MacOS configuration
-  for arg in "$@"; do [[ "$arg" == "--sync-brew" ]] && { brew bundle --cleanup; break; }; done
-  for arg in "$@"; do [[ "$arg" == "--sync-macos" ]] && { ./macos.sh; break; }; done
+if [[ "$(uname)" == "Darwin" ]]; then
+  for arg in "$@"; do
+    if [[ "$arg" == "--sync-brew" ]]; then
+      (cd "$SOURCE_DIR" && brew bundle --cleanup)
+      break
+    fi
+  done
+  for arg in "$@"; do
+    if [[ "$arg" == "--sync-macos" ]]; then
+      "$SOURCE_DIR/macos.sh"
+      break
+    fi
+  done
 fi
 
-# comment this out if you don't want nvim
-[[ -f ~/.local/share/nvim/site/autoload/plug.vim ]] || install-nvim
-
-# comment this out if you don't want to use oh-my-zsh or zsh support
-[[ -d ~/.oh-my-zsh ]] || install-oh-my-zsh
-
-[[ " $* " == *" --skip-starship "* ]] || config-starship
-
-# fish is now disabled by default
-for arg in "$@"; do
-    if [ "$arg" = "--install-fish" ]; then
-        install-fish
-        break
-    fi
-done
-
-config-fastfetch
+# --no-pager: apply must never stop at a pager prompt, even when
+# run from an interactive terminal or CI.
+chezmoi apply --no-pager

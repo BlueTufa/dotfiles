@@ -1,7 +1,7 @@
 .DS_Store
 *.deb
 Brewfile.lock.json
-ipython/00-startup.py
+dot_ipython/profile_default/startup/00-startup.py
 
 full_backup.log
 arch-mini.raw

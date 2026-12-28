@@ -1,11 +1,11 @@
 # Neovim smoke tests
 
-Headless smoke tests for `nvim/init.lua` and `nvim/lua/plugins.lua`.
+Headless smoke tests for `dot_config/nvim/init.lua` and `dot_config/nvim/lua/plugins.lua` (the chezmoi source names for `~/.config/nvim/init.lua` and `~/.config/nvim/lua/plugins.lua`).
 
 ## Run
 
 ```sh
-./nvim/tests/run.sh
+./tests/nvim/run.sh
 ```
 
 Requires Neovim >= 0.11 (`vim.lsp.config` / `vim.system` are used by

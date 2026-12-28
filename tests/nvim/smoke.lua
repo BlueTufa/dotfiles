@@ -1,6 +1,6 @@
--- Headless smoke tests for nvim/init.lua + nvim/lua/plugins.lua.
+-- Headless smoke tests for dot_config/nvim/init.lua + dot_config/nvim/lua/plugins.lua.
 --
--- Run via nvim/tests/run.sh, which creates the fixtures under
+-- Run via tests/nvim/run.sh, which creates the fixtures under
 -- NVIM_TEST_WORK and invokes this file once per mode:
 --   default          options, keymaps, plugin setup, buffer switching,
 --                    stray .py file enables nothing
@@ -12,7 +12,7 @@
 --
 -- Real plugins are stubbed via package.preload and a stub vim-plug /
 -- colorscheme on the runtimepath, so no plugins, pyright, or debugpy
--- need to be installed. See nvim/tests/README.md.
+-- need to be installed. See tests/nvim/README.md.
 
 local root = os.getenv('NVIM_TEST_ROOT') or error('NVIM_TEST_ROOT is not set')
 local mode = os.getenv('NVIM_TEST_MODE') or 'default'
@@ -165,13 +165,13 @@ vim.notify = function(msg)
 end
 
 -- Load the real config against the stubs.
-vim.opt.rtp:append(root .. '/nvim')
-vim.opt.rtp:append(root .. '/nvim/tests/stubs')
+vim.opt.rtp:append(root .. '/dot_config/nvim')
+vim.opt.rtp:append(root .. '/tests/nvim/stubs')
 vim.cmd('filetype on')
 vim.g.std_in = 1 -- StartUp() must not try to open (stubbed-away) NERDTree
 
 test('config loads without error', function()
-  local ok, err = pcall(dofile, root .. '/nvim/init.lua')
+  local ok, err = pcall(dofile, root .. '/dot_config/nvim/init.lua')
   if not ok then
     error(err, 0)
   end

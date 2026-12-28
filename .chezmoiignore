@@ -1,0 +1,23 @@
+# The repository root is the chezmoi source directory. Only dot_*
+# entries (and Library/, see .chezmoiignore.tmpl) are deployed;
+# everything else in this repository is repo-only and must never
+# be applied to a home directory.
+.github/
+assets/
+bin/
+cloud-init/
+fish/
+nix/
+notes/
+nushell/
+tests/
+themes/
+vscode/
+Brewfile
+LICENSE
+SECURITY.md
+installer.sh
+bootstrap-chezmoi.sh
+macos.sh
+readme.MD
+.gitignore

@@ -15,6 +15,7 @@ in
   home.packages = with pkgs; [
     bat
     btop
+    chezmoi
     curl
     delta
     doggo

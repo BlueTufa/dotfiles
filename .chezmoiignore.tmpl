@@ -1,0 +1,4 @@
+{{- if ne .chezmoi.os "darwin" }}
+# ~/Library/KeyBindings is macOS-only; never deploy it on Linux.
+Library/KeyBindings
+{{- end }}

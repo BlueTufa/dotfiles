@@ -25,21 +25,24 @@ jobs:
      - name: Run the installer command
        run: ./installer.sh
        
-     - name: Is starship linked?
+     - name: Is starship.toml managed by chezmoi?
        run: |
-         [[ -L ~/.config/starship.toml ]]
+         [[ -f ~/.config/starship.toml && ! -L ~/.config/starship.toml ]]
+         chezmoi managed | grep -qx 'dot_config/starship.toml'
 
      - name: Is .hushlogin present?
        run: |
          [[ -f ~/.hushlogin ]]
 
-     - name: Is .zshrc linked?
+     - name: Is .zshrc managed by chezmoi?
        run: |
-         [[ -L ~/.zshrc ]]
+         [[ -f ~/.zshrc && ! -L ~/.zshrc ]]
+         chezmoi managed | grep -qx 'dot_zshrc'
 
-  # Headless smoke tests for nvim/init.lua + nvim/lua/plugins.lua.
+  # Headless smoke tests for dot_config/nvim/init.lua +
+  # dot_config/nvim/lua/plugins.lua.
   # Independent of the installer job above: the tests stub all plugins,
-  # so they need only Neovim itself. See nvim/tests/README.md.
+  # so they need only Neovim itself. See tests/nvim/README.md.
   nvim-tests:
     runs-on: ubuntu-latest
     steps:
@@ -60,4 +63,4 @@ jobs:
           nvim --version | head -n 1
 
       - name: Run Neovim smoke tests
-        run: ./nvim/tests/run.sh
+        run: ./tests/nvim/run.sh
