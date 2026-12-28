@@ -118,93 +118,215 @@ cmp.setup.cmdline(':', {
 -- Set up lspconfig
 local capabilities = require('cmp_nvim_lsp').default_capabilities()
 
--- Configure Python LSP (pyright)
--- vim.lsp.config('pyright', {
---   settings = {
---     python = {
---       analysis = {
---         ignore = { '*' },
---         autoSearchPaths = true,
---         diagnosticMode = "workspace",
---         useLibraryCodeForTypes = true,
---         typeCheckingMode = "basic"
---       }
---     }
---   }
--- })
--- 
--- vim.lsp.enable('pyright')
--- 
--- local function get_poetry_python()
---   local handle = io.popen("poetry env info -p")
---   if handle then
---     local result = handle:read("*a")
---     handle:close()
---     local venv_path = vim.fn.trim(result)
---     return venv_path .. "/bin/python"
---   else
---     -- print("Could not find poetry environment")
---     return "/usr/bin/python3" -- os.getenv("HOME") .. "/.virtualenvs/debugpy/bin/python",
---   end
--- end
--- 
--- local dap = require("dap")
--- dap.adapters.python = {
---   type = "executable",
---   command = get_poetry_python(),
---   args = { "-m", "debugpy.adapter" },
--- }
--- dap.configurations.python = {
---   {
---     type = "python",
---     request = "launch",
---     name = "Launch file in pytest",
---     module = "pytest",
---     args = { "${file}" },
---     console = "integratedTerminal",
---     pythonPath = get_poetry_python
---   }
--- }
--- 
--- local dapui = require("dapui")
--- dapui.setup({
---   layouts = {
---     {
---       elements = {
---         { id = "scopes", size = 0.75 },
---         { id = "breakpoints", size = 0.25 },
---         { id = "stacks", size = 0.25 },
---       },
---       size = 40,  -- columns
---       position = "left", -- can be "left" or "right"
---     },
---     {
---       elements = {
---          { id = "repl", size = 0.5 },
---          { id = "console", size = 0.5 },
---       },
---       size = 15, -- lines
---       position = "bottom", -- can be "bottom" or "top"
---     },
---   },
---   controls = {
---     enabled = true,
---     element = "repl",
---     icons = {
---       pause = "⏸", play = "▶", step_into = "⤵", step_over = "⤼",
---       step_out = "⤴", step_back = "⏪", run_last = "↻", terminate = "⏹"
---     },
---   },
--- })
--- 
--- dap.listeners.after.event_initialized["dapui_config"] = function()
---   dapui.open()
--- end
--- TODO: set up typescript support
--- TypeScript/JavaScript
--- require('lspconfig')['tsserver'].setup {
---   capabilities = capabilities
--- }
+-- Python support (pyright + debugpy), gated on a detected Python project.
+-- Nothing Python-specific runs at startup. The FileType autocmd below
+-- searches upward from the buffer for a project marker and only then
+-- enables the LSP server and debugger, so opening a stray .py file
+-- elsewhere does nothing and non-Python use pays no cost.
+local python_markers = {
+  'pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt',
+  'Pipfile', 'Pipfile.lock', 'poetry.lock', 'pyrightconfig.json',
+  '.python-version',
+}
+local python_root_dirs = { '.venv', 'venv' }
+
+local python_roots_seen = {}
+local python_interpreters = {}
+local python_dap_ui_setup = false
+local python_keys_setup = false
+local python_warned = {}
+
+local function warn_once(key, message)
+  if not python_warned[key] then
+    python_warned[key] = true
+    vim.notify(message, vim.log.levels.WARN)
+  end
+end
+
+local function find_python_root(start_dir)
+  -- vim.fs.find with upward = true returns the closest match first
+  -- (only the closest level), so the root is its parent directory.
+  local file = vim.fs.find(python_markers, { upward = true, path = start_dir, type = 'file' })[1]
+  if file then
+    return vim.fn.fnamemodify(file, ':p:h')
+  end
+  local dir = vim.fs.find(python_root_dirs, { upward = true, path = start_dir, type = 'directory' })[1]
+  if dir then
+    return vim.fn.fnamemodify(dir, ':h')
+  end
+  return nil
+end
+
+local function executable_file(path)
+  return path ~= nil and path ~= '' and vim.fn.executable(path) == 1
+end
+
+local function poetry_python(root)
+  if vim.fn.executable('poetry') ~= 1 then
+    return nil
+  end
+  if vim.fn.filereadable(root .. '/pyproject.toml') ~= 1 and vim.fn.filereadable(root .. '/poetry.lock') ~= 1 then
+    return nil
+  end
+  local result = vim.system({ 'poetry', 'env', 'info', '-p' }, { cwd = root, text = true }):wait()
+  local venv = vim.fn.trim(result.stdout or '')
+  if result.code ~= 0 or venv == '' then
+    return nil
+  end
+  local python = venv .. '/bin/python'
+  return executable_file(python) and python or nil
+end
+
+local function find_python_interpreter(root)
+  if python_interpreters[root] ~= nil then
+    return python_interpreters[root]
+  end
+  local found = nil
+  for _, candidate in ipairs({
+    root .. '/.venv/bin/python',
+    root .. '/.venv/Scripts/python.exe',
+    root .. '/venv/bin/python',
+    root .. '/venv/Scripts/python.exe',
+  }) do
+    if executable_file(candidate) then
+      found = candidate
+      break
+    end
+  end
+  if not found then
+    found = poetry_python(root)
+  end
+  if not found then
+    local system = vim.fn.exepath('python3')
+    found = system ~= '' and system or nil
+  end
+  python_interpreters[root] = found
+  return found
+end
+
+local function setup_pyright(root, interp)
+  if vim.fn.exepath('pyright-langserver') == '' then
+    warn_once('pyright', 'Python project detected (' .. root .. ') but pyright-langserver is not on PATH. Install it with: uv tool install pyright')
+    return
+  end
+  vim.lsp.config('pyright', {
+    cmd = { 'pyright-langserver', '--stdio' },
+    filetypes = { 'python' },
+    root_markers = vim.list_extend(vim.deepcopy(python_markers), { '.venv', 'venv', '.git' }),
+    capabilities = capabilities,
+    settings = {
+      python = {
+        pythonPath = interp,
+        analysis = {
+          typeCheckingMode = 'basic',
+          autoSearchPaths = true,
+          diagnosticMode = 'workspace',
+          useLibraryCodeForTypes = true,
+        },
+      },
+    },
+  })
+  vim.lsp.enable('pyright')
+end
+
+local function python_has_debugpy(interp)
+  if not executable_file(interp) then
+    return false
+  end
+  vim.fn.system({ interp, '-c', 'import debugpy' })
+  return vim.v.shell_error == 0
+end
+
+local function setup_python_dap(interp)
+  if not python_has_debugpy(interp) then
+    warn_once('debugpy', 'Python project detected but debugpy is not importable from ' .. tostring(interp) .. '. Install it into the project environment, e.g. uv add --dev debugpy')
+    return
+  end
+  local dap = require('dap')
+  dap.adapters.python = {
+    type = 'executable',
+    command = interp,
+    args = { '-m', 'debugpy.adapter' },
+  }
+  dap.configurations.python = {
+    {
+      type = 'python',
+      request = 'launch',
+      name = 'Launch file',
+      program = '${file}',
+      console = 'integratedTerminal',
+      pythonPath = interp,
+    },
+    {
+      type = 'python',
+      request = 'launch',
+      name = 'Launch pytest file',
+      module = 'pytest',
+      args = { '${file}' },
+      console = 'integratedTerminal',
+      pythonPath = interp,
+    },
+  }
+  if not python_dap_ui_setup then
+    local dapui = require('dapui')
+    dapui.setup({
+      layouts = {
+        {
+          elements = {
+            { id = 'scopes', size = 0.75 },
+            { id = 'breakpoints', size = 0.25 },
+            { id = 'stacks', size = 0.25 },
+          },
+          size = 40, -- columns
+          position = 'left',
+        },
+        {
+          elements = {
+            { id = 'repl', size = 0.5 },
+            { id = 'console', size = 0.5 },
+          },
+          size = 15, -- lines
+          position = 'bottom',
+        },
+      },
+    })
+    dap.listeners.after.event_initialized['dapui_config'] = function() dapui.open() end
+    dap.listeners.before.event_terminated['dapui_config'] = function() dapui.close() end
+    dap.listeners.before.event_exited['dapui_config'] = function() dapui.close() end
+    python_dap_ui_setup = true
+  end
+  if not python_keys_setup then
+    vim.keymap.set('n', '<F9>', function() require('dap').continue() end, { desc = 'DAP: continue' })
+    vim.keymap.set('n', '<F8>', function() require('dap').step_over() end, { desc = 'DAP: step over' })
+    vim.keymap.set('n', '<F19>', function() require('dap').step_into() end, { desc = 'DAP: step into' })
+    vim.keymap.set('n', '<F20>', function() require('dap').step_out() end, { desc = 'DAP: step out' })
+    vim.keymap.set('n', '<Leader>t', function() require('dap').terminate() end, { desc = 'DAP: terminate' })
+    vim.keymap.set('n', '<Leader>b', function() require('dap').toggle_breakpoint() end, { desc = 'DAP: toggle breakpoint' })
+    vim.keymap.set('n', '<Leader>dd', function() require('dapui').toggle() end, { desc = 'DAP UI: toggle' })
+    python_keys_setup = true
+  end
+end
+
+local function setup_python_project(bufname)
+  local dir = bufname ~= '' and vim.fn.fnamemodify(bufname, ':p:h') or vim.fn.getcwd()
+  local root = find_python_root(dir)
+  if not root or python_roots_seen[root] then
+    return
+  end
+  python_roots_seen[root] = true
+  local interp = find_python_interpreter(root)
+  setup_pyright(root, interp)
+  setup_python_dap(interp)
+end
+
+vim.api.nvim_create_autocmd('FileType', {
+  group = vim.api.nvim_create_augroup('PythonProject', { clear = true }),
+  pattern = 'python',
+  desc = 'Enable pyright/debugpy only inside a detected Python project',
+  callback = function(ev) setup_python_project(ev.file) end,
+})
+
+-- TODO: TypeScript support
 
 -- Navigation keybindings
 vim.keymap.set("n", "gt", ":NERDTreeToggle<CR>", {silent = true})
@@ -226,13 +348,6 @@ vim.keymap.set('n', '<leader>f', function() vim.lsp.buf.format { async = true } 
 -- Key mappings for buffer switching
 vim.api.nvim_set_keymap('n', '<C-n>', ':lua SwitchToNextBuffer(1)<CR>', {noremap = true, silent = true})
 vim.api.nvim_set_keymap('n', '<C-p>', ':lua SwitchToNextBuffer(-1)<CR>', {noremap = true, silent = true})
--- Debugging keys
-vim.keymap.set("n", "<F9>", function() require("dap").continue() end)
-vim.keymap.set("n", "<F8>", function() require("dap").step_over() end)
-vim.keymap.set("n", "<F19>", function() require("dap").step_into() end)
-vim.keymap.set("n", "<F20>", function() require("dap").step_out() end)
-vim.keymap.set("n", "<Leader>t", function() require("dap").terminate() end)
-
-vim.keymap.set("n", "<Leader>b", function() require("dap").toggle_breakpoint() end)
-vim.keymap.set("n", "<Leader>dd", function() require("dapui").toggle() end)
+-- Debugging keys are defined by setup_python_dap() when a Python
+-- project is detected, so they do not exist outside Python buffers.
 

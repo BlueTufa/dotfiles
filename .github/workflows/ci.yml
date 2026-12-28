@@ -36,3 +36,28 @@ jobs:
      - name: Is .zshrc linked?
        run: |
          [[ -L ~/.zshrc ]]
+
+  # Headless smoke tests for nvim/init.lua + nvim/lua/plugins.lua.
+  # Independent of the installer job above: the tests stub all plugins,
+  # so they need only Neovim itself. See nvim/tests/README.md.
+  nvim-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Neovim (>= 0.11)
+        run: |
+          if command -v nvim >/dev/null 2>&1 && nvim --version | head -n 1 | grep -Eq 'NVIM v(0\.(1[1-9]|[2-9][0-9])|[1-9][0-9]*)\.'; then
+            echo "Using system Neovim: $(nvim --version | head -n 1)"
+          else
+            # Ubuntu's apt Neovim is 0.10, which lacks vim.lsp.config /
+            # vim.system used by the config under test.
+            curl -fL -o /tmp/nvim.tar.gz https://github.com/neovim/neovim/releases/download/v0.12.7/nvim-linux-x86_64.tar.gz
+            tar -xzf /tmp/nvim.tar.gz -C "$HOME"
+            echo "$HOME/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+          fi
+          nvim --version | head -n 1
+
+      - name: Run Neovim smoke tests
+        run: ./nvim/tests/run.sh
