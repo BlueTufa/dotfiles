@@ -15,7 +15,7 @@ c.InteractiveShellApp.autoindent = True
 
 # Startup commands
 c.InteractiveShellApp.exec_lines = [
-    'import os, sys, pathlib, math, datetime'
+    'import os, sys, pathlib, math'
 ]
 
 c.AliasManager.user_aliases = [
